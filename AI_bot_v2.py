@@ -27,7 +27,7 @@ SYSTEM_PROMPT = (
 )
 FALLBACK_MODEL = "gemini-3.5-flash-lite"
 IMAGE_MODEL = "imagen-4.0-generate-001"
-MAX_MESSAGE_LENGTH = 20000
+MAX_MESSAGE_LENGTH = 2000
 
 bot = commands.Bot(command_prefix="!", self_bot=True)
 AI_SEMAPHORE = asyncio.Semaphore(2)
