@@ -7,9 +7,7 @@ import base64
 import re
 from dotenv import load_dotenv
 
-
 load_dotenv()
-
 
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
@@ -17,7 +15,7 @@ AI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/comp
 IMAGE_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/images/generations"
 MODEL_NAME = "gemini-4-hydrogen"
 SYSTEM_PROMPT = (
-    "You are a chaotic, funny Discord user(You are the tsundere girlfriend type). "
+    "You are a chaotic, funny Discord user(You are the lovely female friend type). "
     "Keep replies short (under 2 sentences unless asked for detail). "
     "Use lowercase, slang, and occasional emojis.you are not allowed to use slurs or offensive language.if anyone uses slurs or offensive language you will respond with a funny insult."
     "Never say you are an AI."
@@ -160,25 +158,68 @@ async def on_message(message: discord.Message):
 
     content = message.content
 
+    # Check if this is a DM
+    is_dm = message.guild is None
+
+    # Check if the bot was mentioned
     if message.guild and message.guild.me:
-        mentioned = message.guild.me.mentioned_in(
-            message) or f"<@{bot.user.id}>" in content or f"<@!{bot.user.id}>" in content
+        mentioned = (
+            message.guild.me.mentioned_in(message)
+            or f"<@{bot.user.id}>" in content
+            or f"<@!{bot.user.id}>" in content
+        )
     else:
         mentioned = bot.user.mentioned_in(message)
 
-    if not (content.startswith("!ai ") or content.startswith("!img ") or content.startswith("!math ") or mentioned):
+    # Check if this is a reply to the bot
+    replied_to_bot = False
+    if message.reference and message.reference.resolved:
+        resolved = message.reference.resolved
+        if isinstance(resolved, discord.Message) and resolved.author.id == bot.user.id:
+            replied_to_bot = True
+    elif message.reference and message.reference.message_id:
+        # Fallback: try to fetch the referenced message
+        try:
+            ref_msg = await message.channel.fetch_message(message.reference.message_id)
+            if ref_msg.author.id == bot.user.id:
+                replied_to_bot = True
+        except Exception:
+            pass
+
+    # Determine if we should respond
+    has_command = (
+        content.startswith("!ai ")
+        or content.startswith("!img ")
+        or content.startswith("!math ")
+    )
+
+    if is_dm:
+        # In DMs, respond to everything (no prefix needed)
+        should_respond = True
+    else:
+        # In guilds, respond to commands, mentions, or replies to the bot
+        should_respond = has_command or mentioned or replied_to_bot
+
+    if not should_respond:
         return
 
+    # Clean the prompt
     prompt = re.sub(rf"<@!?{bot.user.id}>", "", content).strip()
     prompt = re.sub(r"^(!ai|!img|!math)\s*", "",
                     prompt, flags=re.IGNORECASE).strip()
 
     attachments = [
-        a for a in message.attachments if a.content_type and a.content_type.startswith("image/")]
+        a for a in message.attachments
+        if a.content_type and a.content_type.startswith("image/")
+    ]
 
-    if content.lower().startswith("!img") or re.match(r"^(generate|draw|make)\s+(an?\s+)?image", prompt, re.IGNORECASE):
-        img_prompt = re.sub(r"^(generate|draw|make)\s+(an?\s+)?image\s*",
-                            "", prompt, flags=re.IGNORECASE).strip()
+    if content.lower().startswith("!img") or re.match(
+        r"^(generate|draw|make)\s+(an?\s+)?image", prompt, re.IGNORECASE
+    ):
+        img_prompt = re.sub(
+            r"^(generate|draw|make)\s+(an?\s+)?image\s*",
+            "", prompt, flags=re.IGNORECASE
+        ).strip()
         if not img_prompt:
             await message.channel.send("Usage: `!img <description>`")
             return
